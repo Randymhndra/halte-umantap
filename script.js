@@ -1,157 +1,213 @@
-  // --- App config & helpers ---
-  const SUPABASE_URL = "https://kedagvrwstpzadtpiyvx.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_80Wq8gi3upRQNrZ__C3Gqg_RjdwVQhH";
-  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
 
-  const HALTES = [
-    { id: "H001", name: "Halte Contoh" },
-    { id: "H002", name: "Halte Utama" },
-    { id: "H003", name: "Halte Sekunder" }
-  ];
-
-  const BOBOT = {
-    fisik: { kursi: 6, atap: 8, lantai: 3 },
-    visual: { debu: 1, vandalisme: 2 },
-    fungsi: { jalur_disabilitas: 10, layar_info: 9 },
-
-    /* BUS */
-    bus_fisik: { kursi_rusak: 6, pintu_macet: 8, jendela_pecah: 9 },
-    bus_visual: { debu: 1, vandalisme: 2 },
-    bus_fungsi: { ac_tidak_nyala: 5, layar_info: 4 }
-  };
-
-  const $ = s => document.querySelector(s);
-  const $$ = s => Array.from(document.querySelectorAll(s));
-
-  function uid() { return Math.random().toString(36).slice(2, 10); }
-
-  // --- Tabs ---
-  $$(".tab").forEach(btn => {
-    btn.addEventListener("click", () => {
-      $$(".tab").forEach(t => t.classList.remove("active"));
-      btn.classList.add("active");
-      const target = btn.dataset.tab;
-      ["tab1","tab2","tab3"].forEach(id => document.getElementById(id).classList.toggle('hidden', id !== target));
-    });
-  });
-
-  // populate halte select
-  const halteSelect = $("#select-halte");
-  HALTES.forEach(h => { const opt = document.createElement('option'); opt.value = h.id; opt.textContent = `${h.id} — ${h.name}`; halteSelect.appendChild(opt); });
-
-  // Subcategory renderer for dropdowns
-  function renderSubcatsFor(categoryKey, targetContainer) {
-    targetContainer.innerHTML = '';
-    if (!categoryKey) return;
-    const map = BOBOT[categoryKey];
-    if (!map) return;
-
-    Object.keys(map).forEach(k => {
-      const label = document.createElement('label');
-      label.className = 'chip';
-
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.dataset.key = k;
-      cb.dataset.cat = categoryKey;
-      cb.addEventListener('change', updatePreviewAll);
-
-      label.appendChild(cb);
-      label.append(' ' + k.replaceAll('_', ' '));
-      targetContainer.appendChild(label);
-    });
-  }
-
-  // wire up kategori selects
-  $('#kategori-halte').addEventListener('change', e => renderSubcatsFor(e.target.value, $('#subcontainer-halte')));
-  $('#kategori-bus').addEventListener('change', e => renderSubcatsFor(e.target.value, $('#subcontainer-bus')));
-
-  function updatePreviewAll() {
-    // Halte preview
-    const selHalte = $('#subcontainer-halte').querySelectorAll('input:checked');
-    const namesH = Array.from(selHalte).map(i => i.dataset.key.replaceAll('_',' ')).join(', ') || '—';
-    let totalH = 0; Array.from(selHalte).forEach(i => totalH += (BOBOT[i.dataset.cat] && BOBOT[i.dataset.cat][i.dataset.key]) || 0);
-    // display (create preview elements if you want) - for now log
-    // Bus preview
-    const selBus = $('#subcontainer-bus').querySelectorAll('input:checked');
-    const namesB = Array.from(selBus).map(i => i.dataset.key.replaceAll('_',' ')).join(', ') || '—';
-    let totalB = 0; Array.from(selBus).forEach(i => totalB += (BOBOT[i.dataset.cat] && BOBOT[i.dataset.cat][i.dataset.key]) || 0);
-
-    console.log('halte sub:', namesH, 'total', totalH, 'bus sub:', namesB, 'total', totalB);
-  }
-
-  // File preview handlers
-  function wireFileInput(fileInputId, thumbsId) {
-    const inp = $(fileInputId);
-    const box = $(thumbsId);
-    if (!inp) return;
-    inp.addEventListener('change', () => {
-      box.innerHTML = '';
-      const files = Array.from(inp.files).slice(0,3);
-      files.forEach(f => {
-        const d = document.createElement('div'); d.className='thumb';
-        const img = document.createElement('img'); img.src = URL.createObjectURL(f); img.style.width='100%'; img.style.height='100%'; img.style.objectFit='cover';
-        d.appendChild(img); box.appendChild(d);
+window.addEventListener("DOMContentLoaded", () => {
+  $$('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const t = btn.dataset.tab;
+      $$('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['tab1', 'tab2', 'tab3'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== t);
       });
     });
-  }
+  });
+});
 
-  wireFileInput('#file-halte','#thumbs-halte');
-  wireFileInput('#file-bus','#thumbs-bus');
+async function sha256(t) {
+  const e = new TextEncoder().encode(t);
+  const b = await crypto.subtle.digest("SHA-256", e);
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
 
-  // Submit handlers (basic, uses supabase storage & reports table if available)
-  async function submitReport(kind) {
-    const isHalte = kind === 'halte';
-    const kategori = isHalte ? $('#kategori-halte').value : $('#kategori-bus').value;
-    const subElems = isHalte ? Array.from($('#subcontainer-halte').querySelectorAll('input:checked')) : Array.from($('#subcontainer-bus').querySelectorAll('input:checked'));
-    if (!kategori) return alert('Pilih kategori terlebih dahulu');
-    if (subElems.length === 0) return alert('Pilih minimal 1 subkategori');
+let LOGGED_IN = false;
 
-    const subList = subElems.map(e=>e.dataset.key);
-    let bobotTotal = 0; subElems.forEach(e => bobotTotal += (BOBOT[e.dataset.cat] && BOBOT[e.dataset.cat][e.dataset.key]) || 0);
-    const desc = isHalte ? $('#desc-halte').value.trim() : $('#desc-bus').value.trim();
-    const fileInput = isHalte ? $('#file-halte') : $('#file-bus');
-    const files = fileInput ? Array.from(fileInput.files).slice(0,3) : [];
+// ---------------------------
+// LOGIN
+// ---------------------------
+$('#login-btn').addEventListener('click', async () => {
+  const u = $('#login-user').value.trim();
+  const p = $('#login-pass').value.trim();
+  if (!u || !p) return alert('Isi username dan password');
 
-    const fotoUrls = [];
-    for (const f of files) {
-      const filename = `reports/${Date.now()}_${uid()}_${f.name}`;
-      try {
-        const { error: upErr } = await supabaseClient.storage.from('laporan-foto').upload(filename, f, { upsert: false });
-        if (upErr) { console.error('upload error', upErr); continue; }
-        const { data: pub } = supabaseClient.storage.from('laporan-foto').getPublicUrl(filename);
-        if (pub?.publicUrl) fotoUrls.push(pub.publicUrl);
-      } catch(err) { console.error('upload exception', err); }
-    }
+  const userKey = await sha256('HU-Admin-' + u);
+  const stored = USERS[userKey];
+  if (!stored) return alert('Login salah');
 
-    const payload = {
-      halte_id: isHalte ? (HALTES[0].id) : null,
-      kategori: [kategori],
-      subkategori: subList,
-      bobot_total: bobotTotal,
-      deskripsi: desc,
-      foto_urls: fotoUrls
-    };
+  const passHash = await sha256(p);
+  if (passHash === stored) {
+    LOGGED_IN = true;
+    $('#login-gate').classList.add('hidden');
+    $('#tab3-content').classList.remove('hidden');
+  } else alert('Login salah');
+});
 
-    try {
-      const { data, error } = await supabaseClient.from('reports').insert(payload).select();
-      if (error) { console.error(error); alert('Gagal mengirim: '+error.message); return; }
-      alert('Laporan berhasil. ID: '+(data && data[0] && data[0].id));
-    } catch(err) { console.error(err); alert('Gagal mengirim.'); }
-  }
+const USERS = {
+  "e7ec0b2775f19c8e0ddd88c7f744d1ad04495b9ff02949229ca12bbd5cc0cd51":
+  "20a769d21a5462e7c9573cb5f9ff1d35dfb11b702bf0fcf464dd52dab912b58e"
+};
 
-  $('#submit-halte').addEventListener('click', () => submitReport('halte'));
-  $('#submit-bus').addEventListener('click', () => submitReport('bus'));
-  $('#clear-halte').addEventListener('click', () => { $('#kategori-halte').value=''; $('#subcontainer-halte').innerHTML=''; $('#desc-halte').value=''; $('#file-halte').value=''; $('#thumbs-halte').innerHTML=''; });
-  $('#clear-bus').addEventListener('click', () => { $('#kategori-bus').value=''; $('#subcontainer-bus').innerHTML=''; $('#desc-bus').value=''; $('#file-bus').value=''; $('#thumbs-bus').innerHTML=''; });
+// ---------------------------
+// SUBTAB SWITCH
+// ---------------------------
+const segBtns = document.querySelectorAll('.ios-seg-btn');
+const subHalte = document.getElementById('subtab-halte');
+const subBus = document.getElementById('subtab-bus');
+const slider = document.querySelector('.seg-slider');
 
-  // --- Subtab segmented control ---
-  document.querySelectorAll('.ios-seg-btn').forEach(btn => btn.addEventListener('click', () => {
-    document.querySelectorAll('.ios-seg-btn').forEach(b=>b.classList.remove('active'));
+segBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    segBtns.forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    const t = btn.dataset.subtab;
-    document.getElementById('subtab-halte').classList.toggle('hidden', t!=='halte');
-    document.getElementById('subtab-halte').classList.toggle('active', t==='halte');
-    document.getElementById('subtab-bus').classList.toggle('hidden', t!=='bus');
-    document.getElementById('subtab-bus').classList.toggle('active', t==='bus');
-  }));
+
+    if (btn.dataset.subtab === 'halte') {
+      slider.style.transform = 'translateX(0%)';
+      subHalte.classList.remove('hidden');
+      subBus.classList.add('hidden');
+    } else {
+      slider.style.transform = 'translateX(100%)';
+      subBus.classList.remove('hidden');
+      subHalte.classList.add('hidden');
+    }
+  });
+});
+
+// ===============================
+// HASIL REPORT LOADER (FIXED)
+// ===============================
+
+const jenisSelect = $('#hasil-jenis');
+const filterSelect = $('#hasil-filter');
+const hasilEmpty = $('#hasil-empty');
+const hasilStats = $('#hasil-stats');
+
+// Dropdown loader
+jenisSelect.addEventListener('change', async () => {
+  const jenis = jenisSelect.value;
+
+  hasilStats.classList.add('hidden');
+  hasilEmpty.textContent = 'Pilih kategori wilayah.';
+  filterSelect.innerHTML = '<option value="">-- Pilih --</option>';
+
+  if (!jenis) return;
+
+  if (jenis === 'halte') {
+    $('#hasil-label').textContent = "Pilih Halte";
+    filterSelect.innerHTML += `
+      <option value="H001">H001</option>
+      <option value="H002">H002</option>
+      <option value="H003">H003</option>
+    `;
+  }
+
+  if (jenis === 'bus') {
+    $('#hasil-label').textContent = "Pilih Koridor";
+    filterSelect.innerHTML += `
+      <option value="1">Koridor 1</option>
+      <option value="2">Koridor 2</option>
+    `;
+  }
+});
+
+// Fetch reports
+filterSelect.addEventListener('change', async () => {
+  const jenis = jenisSelect.value;
+  const filterVal = filterSelect.value;
+
+  hasilStats.classList.add('hidden');
+
+  if (!jenis || !filterVal) {
+    hasilEmpty.textContent = 'Pilih jenis dan lokasi.';
+    return;
+  }
+
+  let query = supabaseClient.from('reports').select('*');
+
+  // Halte reports
+  if (jenis === 'halte') {
+    query = query.overlaps('kategori', ['fisik', 'visual', 'fungsi']);
+    query = query.like('halte_id', filterVal);
+  }
+
+  // Bus reports
+  if (jenis === 'bus') {
+    query = query.overlaps('kategori', ['bus_fisik', 'bus_pelayanan', 'bus_fungsi']);
+    query = query.like('halte_id', filterVal);
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    console.error(error);
+    hasilEmpty.textContent = 'Error memuat data.';
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    hasilEmpty.textContent = 'Tidak ada laporan.';
+    return;
+  }
+
+  hasilEmpty.classList.add('hidden');
+  hasilStats.classList.remove('hidden');
+
+  hasilStats.innerHTML = data.map(r => `
+    <div class="card" style="margin-top:12px">
+      <b>ID Halte/Koridor:</b> ${r.halte_id}<br>
+      <b>Kategori:</b> ${r.kategori.join(', ')}<br>
+      <b>Subkategori:</b> ${r.subkategori.join(', ')}<br>
+      <b>Bobot:</b> ${r.bobot_total}<br>
+      <b>Deskripsi:</b> ${r.deskripsi}<br><br>
+      <b>Foto:</b><br>
+      ${r.foto_urls.map(u =>
+        `<img src="${u}" style="width:100px;height:100px;object-fit:cover;margin:6px">`
+      ).join('')}
+    </div>
+  `).join('');
+});
+
+// ========================================
+// FINAL 360° IMAGE VIEWER (NO DUPLICATES)
+// ========================================
+
+// how many images you have in img/ folder
+const TOTAL_FRAMES = 7;    // ← CHANGE THIS TO YOUR REAL NUMBER
+let halteIndex = 1;
+
+const halteImg = $('#halte-img');
+const btnLeft = $('#rot-left');
+const btnRight = $('#rot-right');
+
+function showFrame(i){
+  if(i < 1) i = TOTAL_FRAMES;
+  if(i > TOTAL_FRAMES) i = 1;
+  halteIndex = i;
+  halteImg.src = `img/${halteIndex}.jpg`;
+}
+
+// BUTTON ROTATION
+btnLeft.addEventListener('click', ()=> showFrame(halteIndex - 1));
+btnRight.addEventListener('click', ()=> showFrame(halteIndex + 1));
+
+// SWIPE CONTROLS (mobile + desktop)
+let startX = 0;
+let swiping = false;
+
+halteImg.addEventListener('pointerdown', e=>{
+  swiping = true;
+  startX = e.clientX;
+});
+
+halteImg.addEventListener('pointerup', e=>{
+  if(!swiping) return;
+  swiping = false;
+
+  const dx = e.clientX - startX;
+  if(Math.abs(dx) < 20) return;
+
+  if(dx < 0) showFrame(halteIndex + 1); // swipe left
+  else showFrame(halteIndex - 1);      // swipe right
+});
+
+// Prevent vertical scroll while swiping image
+halteImg.addEventListener('touchmove', e => e.preventDefault(), {passive:false});
