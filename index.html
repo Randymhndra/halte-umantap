@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Laporan Kerusakan Halte — Template</title>
+    <link rel="stylesheet" href="styles.css"/>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">HalteReport</div>
+      <nav>
+        <div class="tabs">
+          <button class="tab active" data-tab="tab1">Desain Halte</button>
+          <button class="tab" data-tab="tab2">Report</button>
+          <button class="tab" data-tab="tab3">Hasil Report</button>
+        </div>
+      </nav>
+    </header>
+
+    <main style="margin-top:18px">
+      <section id="tab1" class="card">
+        <div class="grid cols-2">
+          <div>
+            <h1>Desain Halte</h1>
+            <div style="height:380px;border-radius:8px;overflow:hidden;background:#eef6ff;display:flex;align-items:center;justify-content:center">
+              <div id="halte-viewer" style="text-align:center;color:var(--muted);padding-top:40px;">3D viewer removed</div>
+            </div>
+            <p style="color:var(--muted);margin-top:12px">Gunakan Tab Report untuk membuat laporan kerusakan.</p>
+          </div>
+          <aside>
+            <div class="card">
+              <div style="font-size:13px;color:var(--muted)">Informasi Halte</div>
+              <div style="margin-top:8px;font-weight:700">H001 — Halte Contoh</div>
+              <div style="margin-top:8px;color:var(--muted);font-size:14px">Lokasi: Jl. Contoh No.1<br/>Dimensi: 3m x 2.5m</div>
+              <div style="margin-top:12px">
+                <button class="btn" style="margin-left:8px">Lihat Denah</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="tab2" class="card hidden" style="margin-top:18px">
+        <h1>Report</h1>
+
+        <div class="ios-segment">
+          <button class="ios-seg-btn active" data-subtab="halte">Halte</button>
+          <button class="ios-seg-btn" data-subtab="bus">Bus</button>
+        </div>
+
+        <div class="subtab-wrapper">
+
+          <div id="subtab-halte" class="subtab-content active">
+            <div class="card" style="margin-top:12px">
+              <div style="font-weight:600;font-size:16px;">Form Laporan Halte</div>
+
+              <label class="label-small" style="margin-top:12px">Pilih Kategori</label>
+              <select id="kategori-halte" class="catselect">
+                <option value="">-- Pilih Kategori --</option>
+                <option value="fisik">Fisik</option>
+                <option value="visual">Visual</option>
+                <option value="fungsi">Fungsi</option>
+              </select>
+
+              <div id="subcontainer-halte" style="margin-top:12px"></div>
+
+              <label class="label-small" style="margin-top:12px">Deskripsi</label>
+              <textarea id="desc-halte" rows="3"></textarea>
+
+              <label class="label-small" style="margin-top:12px">Foto (maks 3)</label>
+              <input id="file-halte" type="file" accept="image/*" multiple />
+              <div id="thumbs-halte" class="thumbs"></div>
+
+              <div class="actions" style="margin-top:14px">
+                <button class="btn" id="submit-halte">Kirim Laporan</button>
+                <button class="btn ghost" id="clear-halte">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="subtab-bus" class="subtab-content hidden">
+            <div class="card" style="margin-top:12px">
+              <div style="font-weight:600;font-size:16px;">Form Laporan Bus</div>
+
+              <label class="label-small" style="margin-top:12px">Pilih Kategori Bus</label>
+              <select id="kategori-bus" class="catselect">
+                <option value="">-- Pilih Kategori --</option>
+                <option value="bus_fisik">Fisik</option>
+                <option value="bus_visual">Visual</option>
+                <option value="bus_fungsi">Fungsi</option>
+              </select>
+
+              <div id="subcontainer-bus" style="margin-top:12px"></div>
+
+              <label class="label-small" style="margin-top:12px">Deskripsi</label>
+              <textarea id="desc-bus" rows="3"></textarea>
+
+              <label class="label-small" style="margin-top:12px">Foto (maks 3)</label>
+              <input id="file-bus" type="file" accept="image/*" multiple />
+              <div id="thumbs-bus" class="thumbs"></div>
+
+              <div class="actions" style="margin-top:14px">
+                <button class="btn" id="submit-bus">Kirim Laporan</button>
+                <button class="btn ghost" id="clear-bus">Clear</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <section id="tab3" class="card hidden" style="margin-top:18px">
+        <h1>Hasil Report</h1>
+        <div style="margin-top:8px" class="card">
+          <label class="label-small">Pilih Halte</label>
+          <select id="select-halte"><option value="">-- Pilih Halte --</option></select>
+        </div>
+
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+          <label class="label-small" style="margin-right:8px">Filter:</label>
+          <select id="filter-range" style="width:160px"><option value="all">All</option><option value="today">Today</option><option value="week">This week</option></select>
+          <button class="btn ghost" id="export-csv" style="margin-left:auto">Export CSV</button>
+        </div>
+
+        <div id="hasil-empty" class="card" style="margin-top:12px">Pilih halte untuk melihat laporan.</div>
+
+        <div id="hasil-stats" class="hidden" style="margin-top:12px">
+          <div class="stats">
+            <div class="stat">
+              <div class="label-small">Poin Rata-Rata Bobot</div>
+              <div class="value" id="avg-bobot">0</div>
+            </div>
+            <div class="stat">
+              <div class="label-small">Jumlah Report</div>
+              <div class="value" id="jumlah-report">0</div>
+            </div>
+            <div class="stat">
+              <div class="label-small">Subkategori Terbanyak</div>
+              <div class="value" id="top-sub">—</div>
+            </div>
+          </div>
+
+          <div class="list" style="margin-top:12px">
+            <div style="font-weight:700;margin-bottom:8px">Daftar Laporan (urut per bobot)</div>
+            <table>
+              <thead><tr><th>Skor</th><th>Subkategori</th><th>Deskripsi</th><th>Tanggal</th></tr></thead>
+              <tbody id="report-list"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      Sistem Laporan — Tim Pemeliharaan
+    </footer>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>
