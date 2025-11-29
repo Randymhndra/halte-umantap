@@ -22,9 +22,6 @@ async function sha256(t) {
 
 let LOGGED_IN = false;
 
-// ---------------------------
-// LOGIN
-// ---------------------------
 $('#login-btn').addEventListener('click', async () => {
   const u = $('#login-user').value.trim();
   const p = $('#login-pass').value.trim();
@@ -47,9 +44,6 @@ const USERS = {
   "20a769d21a5462e7c9573cb5f9ff1d35dfb11b702bf0fcf464dd52dab912b58e"
 };
 
-// ---------------------------
-// SUBTAB SWITCH
-// ---------------------------
 const segBtns = document.querySelectorAll('.ios-seg-btn');
 const subHalte = document.getElementById('subtab-halte');
 const subBus = document.getElementById('subtab-bus');
@@ -72,16 +66,11 @@ segBtns.forEach(btn => {
   });
 });
 
-// ===============================
-// HASIL REPORT LOADER (FIXED)
-// ===============================
-
 const jenisSelect = $('#hasil-jenis');
 const filterSelect = $('#hasil-filter');
 const hasilEmpty = $('#hasil-empty');
 const hasilStats = $('#hasil-stats');
 
-// Dropdown loader
 jenisSelect.addEventListener('change', async () => {
   const jenis = jenisSelect.value;
 
@@ -109,7 +98,6 @@ jenisSelect.addEventListener('change', async () => {
   }
 });
 
-// Fetch reports
 filterSelect.addEventListener('change', async () => {
   const jenis = jenisSelect.value;
   const filterVal = filterSelect.value;
@@ -123,13 +111,11 @@ filterSelect.addEventListener('change', async () => {
 
   let query = supabaseClient.from('reports').select('*');
 
-  // Halte reports
   if (jenis === 'halte') {
     query = query.overlaps('kategori', ['fisik', 'visual', 'fungsi']);
     query = query.like('halte_id', filterVal);
   }
 
-  // Bus reports
   if (jenis === 'bus') {
     query = query.overlaps('kategori', ['bus_fisik', 'bus_pelayanan', 'bus_fungsi']);
     query = query.like('halte_id', filterVal);
@@ -166,12 +152,7 @@ filterSelect.addEventListener('change', async () => {
   `).join('');
 });
 
-// ========================================
-// FINAL 360° IMAGE VIEWER (NO DUPLICATES)
-// ========================================
-
-// how many images you have in img/ folder
-const TOTAL_FRAMES = 7;    // ← CHANGE THIS TO YOUR REAL NUMBER
+const TOTAL_FRAMES = 7;
 let halteIndex = 1;
 
 const halteImg = $('#halte-img');
@@ -185,11 +166,9 @@ function showFrame(i){
   halteImg.src = `img/${halteIndex}.jpg`;
 }
 
-// BUTTON ROTATION
 btnLeft.addEventListener('click', ()=> showFrame(halteIndex - 1));
 btnRight.addEventListener('click', ()=> showFrame(halteIndex + 1));
 
-// SWIPE CONTROLS (mobile + desktop)
 let startX = 0;
 let swiping = false;
 
@@ -205,9 +184,8 @@ halteImg.addEventListener('pointerup', e=>{
   const dx = e.clientX - startX;
   if(Math.abs(dx) < 20) return;
 
-  if(dx < 0) showFrame(halteIndex + 1); // swipe left
-  else showFrame(halteIndex - 1);      // swipe right
+  if(dx < 0) showFrame(halteIndex + 1);
+  else showFrame(halteIndex - 1);
 });
 
-// Prevent vertical scroll while swiping image
 halteImg.addEventListener('touchmove', e => e.preventDefault(), {passive:false});
